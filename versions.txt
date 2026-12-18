@@ -1,0 +1,2 @@
+v 1.0    Erster Full Release 
+v 1.1    Hinzufügung neuer Rezepte und Anleitung Küchenmaschine
