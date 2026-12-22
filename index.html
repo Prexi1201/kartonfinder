@@ -7,6 +7,13 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/favicon.png" sizes="any">
 <meta name="theme-color" content="#111111">
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(console.error);
+    });
+  }
+</script>
 
     <style>
         :root {
