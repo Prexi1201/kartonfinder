@@ -327,7 +327,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.7; f
       </form>
       <div class="shipbox" id="shipOpts">
         <div class="grp">Versandvergleich DHL und Hermes</div>
-        <label class="f" for="f-stand">DHL-Preisstand<span class="in"><select id="f-stand"><option value="now">Aktuell (bis 31.12.2026)</option><option value="next">Ab 1.1.2027 (vorbehaltlich Genehmigung)</option></select></span></label>
+        <label class="f" for="f-art">Wie wird die Marke gekauft? (Preise 2027)<span class="in"><select id="f-art"><option value="online">Online</option><option value="station">Online, Empfänger ist eine DHL-Packstation</option><option value="filiale">Am Schalter (DHL-Filiale / Hermes PaketShop)</option></select></span></label>
         <label class="check" for="f-shop" style="margin-top:0"><input type="checkbox" id="f-shop"><span>Hermes: Zustellung an einen PaketShop einrechnen<small>Günstiger, der Empfänger holt das Paket dort ab. Aus: Zustellung an die Haustür.</small></span></label>
         <p class="note" style="margin:0">Die Versandpreise in den Treffern und im Bestand gelten für das Gewicht oben und die Außenmaße des Kartons.</p>
       </div>
@@ -463,74 +463,71 @@ const stockDocRef = doc(db, "kartonfinder", "bestand");
   }
 
   /* ---------- Versand ---------- */
-  var DHL = {
-    now: { label: "Preise bis 31.12.2026", rows: [
-      ["Päckchen S", [35, 25, 10], 2, 4.19, false, "ohne Sendungsverfolgung"],
-      ["Päckchen M", [60, 30, 15], 2, 5.19, false, "ohne Sendungsverfolgung"],
-      ["Paket bis 2 kg", [60, 30, 15], 2, 6.19, false, ""],
-      ["Paket bis 5 kg", [120, 60, 60], 5, 7.69, true, ""],
-      ["Paket bis 10 kg", [120, 60, 60], 10, 10.49, true, ""],
-      ["Paket bis 20 kg", [120, 60, 60], 20, 18.99, true, ""],
-      ["Paket bis 31,5 kg", [120, 60, 60], 31.5, 23.99, false, ""]
-    ] },
-    next: { label: "Preise ab 01.01.2027", rows: [
-      ["Päckchen S", [35, 25, 5], 1, 4.49, false, "mit Sendungsverfolgung"],
-      ["Päckchen M", [60, 30, 15], 1, 5.19, false, "mit Sendungsverfolgung"],
-      ["Paket bis 2 kg", [60, 30, 15], 2, 6.19, false, ""],
-      ["Paket bis 5 kg", [120, 60, 60], 5, 7.69, true, ""],
-      ["Paket bis 10 kg", [120, 60, 60], 10, 11.49, true, ""],
-      ["Paket bis 20 kg", [120, 60, 60], 20, 19.99, true, ""],
-      ["Paket bis 31,5 kg", [120, 60, 60], 31.5, 24.99, false, ""]
-    ] }
-  };
+  /* DHL ab 01.01.2027: Name, max. Maße, max. kg, online, Gurtmaß 300 prüfen, Hinweis, Filiale, Packstation (null = kein Rabatt) */
+  var DHL = [
+    ["Päckchen S", [35, 25, 5], 1, 4.49, false, "Haftung bis 20 €", 5.19, 4.29],
+    ["Päckchen M", [60, 30, 15], 1, 5.19, false, "Haftung bis 20 €", 5.79, 4.99],
+    ["Paket bis 2 kg", [60, 30, 15], 2, 6.19, false, "", 6.79, 5.99],
+    ["Paket bis 5 kg", [120, 60, 60], 5, 7.69, true, "", 8.29, 7.49],
+    ["Paket bis 10 kg", [120, 60, 60], 10, 11.49, true, "", 12.49, 11.29],
+    ["Paket bis 20 kg", [120, 60, 60], 20, 19.99, true, "", 20.99, null],
+    ["Paket bis 31,5 kg", [120, 60, 60], 31.5, 24.99, false, "", 25.99, null]
+  ];
+  var PACKSTATION_MAX = [75, 60, 40];
+  /* Hermes, Preisliste gültig ab 02.03.2026:
+     Name, max. längste+kürzeste Seite, an PaketShop (online), Haustür online, Haustür (Schein im Shop), mit Abholung */
   var HERMES = [
-    ["Päckchen", 37, 3.99, 5.19, null],
-    ["S-Paket", 50, 4.89, 5.79, null],
-    ["M-Paket", 80, 5.90, 6.99, null],
-    ["L-Paket", 120, 9.90, 10.99, null],
-    ["XL-Paket", 150, null, null, 28.99],
-    ["XXL-Paket", 200, null, null, 33.99]
+    ["Päckchen", 37, 3.99, 5.19, 5.25, null],
+    ["S-Paket", 50, 4.89, 5.79, 6.79, 10.79],
+    ["M-Paket", 80, 5.90, 6.99, 7.95, 11.99],
+    ["L-Paket", 120, 9.90, 10.99, 11.95, 15.99],
+    ["XL-Paket", 150, null, null, null, 28.99],
+    ["XXL-Paket", 200, null, null, null, 33.99]
   ];
   function eur(n) { return n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
-  function setStandDefault() { $("#f-stand").value = new Date() >= new Date(2027, 0, 1) ? "next" : "now"; }
   function shipSettings() {
     var kg = num($("#f-kg").value);
-    return { stand: $("#f-stand").value || "now", kg: kg > 0 ? kg : 0, shop: $("#f-shop").checked };
+    return { art: $("#f-art").value || "online", kg: kg > 0 ? kg : 0, shop: $("#f-shop").checked };
   }
-  function dhlBest(d, kg, stand) {
+  function dhlBest(d, kg, art) {
     var s = d.slice().sort(function (x, y) { return y - x; }), best = null;
-    DHL[stand].rows.forEach(function (r) {
+    if (art === "station" && (s[0] > PACKSTATION_MAX[0] || s[1] > PACKSTATION_MAX[1] || s[2] > PACKSTATION_MAX[2])) return null;
+    DHL.forEach(function (r) {
       var mx = r[1].slice().sort(function (x, y) { return y - x; });
       if (kg > r[2] + 1e-9) return;
       if (s[0] > mx[0] || s[1] > mx[1] || s[2] > mx[2]) return;
       if (r[4] && s[0] + 2 * s[1] + 2 * s[2] > 300) return;
-      if (!best || r[3] < best.price) {
-        best = { name: r[0], price: r[3], note: r[5] };
+      var price = art === "filiale" ? r[6] : (art === "station" && r[7] != null ? r[7] : r[3]);
+      if (!best || price < best.price) {
+        best = { name: r[0], price: price, note: r[5] };
       }
     });
     return best;
   }
-  function hermesBest(d, kg, shop) {
+  function hermesBest(d, kg, shop, art) {
     var s = d.slice().sort(function (x, y) { return y - x; });
-    var longestPlusShortest = s[0] + s[2];
+    var sum = s[0] + s[2];
+    if (kg > 31.5 + 1e-9) return null;
     for (var i = 0; i < HERMES.length; i++) {
       var r = HERMES[i];
-      if (longestPlusShortest > r[1]) continue;
-      if (r[4] != null) {
-        if (kg <= 31.5 + 1e-9) return { name: r[0], price: r[4], note: "bis 31,5 kg" };
-      } else {
-        if (kg <= 25 + 1e-9) {
-          var p = shop ? r[2] : r[3];
-          return { name: r[0], price: p, note: shop ? "PaketShop" : "Haustür" };
-        }
+      if (sum > r[1]) continue;
+      /* XL und XXL: max. 450 Liter, bei XXL dritte Seite max. 50 cm */
+      if (r[1] >= 150 && d[0] * d[1] * d[2] > 450000) continue;
+      if (r[1] === 200 && s[1] > 50) continue;
+      /* Über 25 kg und bei XL/XXL geht es nur mit Abholung */
+      if (r[2] == null || kg > 25 + 1e-9) {
+        if (r[5] == null) continue;
+        return { name: r[0], price: r[5], note: "mit Abholung" };
       }
+      if (shop) return { name: r[0], price: r[2], note: art === "filiale" ? "an PaketShop, nur online" : "an PaketShop" };
+      return { name: r[0], price: art === "filiale" ? r[4] : r[3], note: "Haustür" };
     }
     return null;
   }
   function shipHtml(it, cfg) {
     var d = [it.h, it.b, it.t];
-    var dhl = dhlBest(d, cfg.kg, cfg.stand);
-    var hermes = hermesBest(d, cfg.kg, cfg.shop);
+    var dhl = dhlBest(d, cfg.kg, cfg.art);
+    var hermes = hermesBest(d, cfg.kg, cfg.shop, cfg.art);
     var dhlPrice = dhl ? dhl.price : Infinity;
     var hermesPrice = hermes ? hermes.price : Infinity;
     var cheaper = null;
@@ -779,19 +776,21 @@ const stockDocRef = doc(db, "kartonfinder", "bestand");
   }
 
   function renderBasis() {
-    var stand = $("#f-stand").value || "now";
-    var dhlRows = DHL[stand].rows;
-    var h = "<h4>DHL (" + esc(DHL[stand].label) + ")</h4><div class=\"tbl\"><table><thead><tr><th>Tarif</th><th>Max. Maße (cm)</th><th>Max. kg</th><th>Preis</th><th>Hinweis</th></tr></thead><tbody>";
-    for (var i = 0; i < dhlRows.length; i++) {
-      var r = dhlRows[i];
-      h += "<tr><td>" + esc(r[0]) + "</td><td>" + r[1].join(" × ") + "</td><td>" + fmt(r[2]) + "</td><td>" + eur(r[3]) + "</td><td>" + esc(r[5] || "–") + "</td></tr>";
-    }
-    h += "</tbody></table></div><h4>Hermes (kürzeste + längste Seite)</h4><div class=\"tbl\"><table><thead><tr><th>Klasse</th><th>Max. cm</th><th>Shop</th><th>Haustür</th><th>XL/XXL</th></tr></thead><tbody>";
-    for (var j = 0; j < HERMES.length; j++) {
-      var x = HERMES[j];
-      h += "<tr><td>" + esc(x[0]) + "</td><td>" + x[1] + "</td><td>" + (x[2] != null ? eur(x[2]) : "–") + "</td><td>" + (x[3] != null ? eur(x[3]) : "–") + "</td><td>" + (x[4] != null ? eur(x[4]) : "–") + "</td></tr>";
-    }
-    h += "</tbody></table></div><ul><li>Versandberechnung orientiert sich an Außenmaßen und Gewicht des Pakets.</li></ul>";
+    function cell(n) { return "<td>" + (n != null ? eur(n) : "–") + "</td>"; }
+    var h = "<h4>DHL (Preise ab 01.01.2027)</h4><div class=\"tbl\"><table><thead><tr><th>Tarif</th><th>Max. Maße (cm)</th><th>Max. kg</th><th>Online</th><th>Packstation</th><th>Filiale</th></tr></thead><tbody>";
+    DHL.forEach(function (r) {
+      h += "<tr><td>" + esc(r[0]) + "</td><td>" + r[1].join(" × ") + "</td><td>" + fmt(r[2]) + "</td>" + cell(r[3]) + cell(r[7]) + cell(r[6]) + "</tr>";
+    });
+    h += "</tbody></table></div><h4>Hermes (Preisliste ab 02.03.2026)</h4><div class=\"tbl\"><table><thead><tr><th>Klasse</th><th>Längste + kürzeste Seite</th><th>An PaketShop</th><th>Haustür online</th><th>Haustür, Schein im Shop</th><th>Mit Abholung</th></tr></thead><tbody>";
+    HERMES.forEach(function (x) {
+      h += "<tr><td>" + esc(x[0]) + "</td><td>bis " + x[1] + " cm</td>" + cell(x[2]) + cell(x[3]) + cell(x[4]) + cell(x[5]) + "</tr>";
+    });
+    h += "</tbody></table></div><ul>" +
+      "<li>Gerechnet wird mit Außenmaßen und Gewicht des Pakets.</li>" +
+      "<li>DHL: Über 300 cm Gurtmaß (bis 360 cm) ist die Marke bis 31,5 kg nötig.</li>" +
+      "<li>DHL-Packstation: Pakete höchstens 75 × 60 × 40 cm.</li>" +
+      "<li>Hermes: bis 25 kg, mit Abholung bis 31,5 kg. XL und XXL nur mit Abholung, max. 450 Liter, bei XXL dritte Seite max. 50 cm.</li>" +
+      "<li>Für 2027 hat Hermes bisher keine neuen Preise angekündigt (Stand 22.12.2026).</li></ul>";
     $("#basisBody").innerHTML = h;
   }
 
@@ -973,17 +972,13 @@ const stockDocRef = doc(db, "kartonfinder", "bestand");
     $(sel).addEventListener("input", renderResults);
     $(sel).addEventListener("change", renderResults);
   });
-  $("#f-stand").addEventListener("change", function () {
-    renderBasis();
+  $("#f-art").addEventListener("change", function () {
     renderResults();
     renderStock();
   });
   $("#s-q").addEventListener("input", renderStock);
   $("#s-sort").addEventListener("change", renderStock);
   $("#btnSyncNow").addEventListener("click", function () { syncFromFirebase(true); });
-
-  /* Start */
-  setStandDefault();
 })();
 </script>
 </body>
