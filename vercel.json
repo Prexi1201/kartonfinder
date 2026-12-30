@@ -2,11 +2,9 @@
   "crons": [
     {
       "path": "/api/send-reminders",
-      "schedule": "0 16 * * *"
+      "schedule": "*/16 * * * *"
     }
-  ]
-},
-{
+  ],
   "functions": {
     "api/*.js": {
       "runtime": "nodejs20.x",
@@ -16,4 +14,3 @@
     }
   }
 }
-
