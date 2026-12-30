@@ -5,7 +5,7 @@
       "schedule": "0 16 * * *"
     }
   ]
-}
+},
 {
   "functions": {
     "api/*.js": {
