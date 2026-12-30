@@ -19,6 +19,7 @@
   h2{font-size:1rem;margin:0}
   .zurueck{display:inline-block;margin-bottom:12px;padding:6px 12px;border:1.5px solid var(--tinte);border-radius:8px;color:var(--tinte);text-decoration:none}
   .kopf{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+  .kopf-aktionen{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer;border:1.5px solid var(--tinte);background:transparent;border-radius:8px;padding:7px 12px}
   button.voll{background:var(--tinte);color:#fff}
@@ -88,7 +89,10 @@
   <a class="zurueck" href="index.html">← Zurück</a>
   <div class="kopf">
     <h1>Hausaufgabenheft</h1>
-    <button id="cloudKnopf" type="button">☁️ Firebase verbinden</button>
+    <div class="kopf-aktionen">
+      <button id="testBenachrichtigung" type="button">🔔 Test-Benachrichtigung</button>
+      <button id="cloudKnopf" type="button">☁️ Firebase verbinden</button>
+    </div>
   </div>
   <div id="status" role="status"></div>
 
@@ -434,6 +438,22 @@ document.querySelectorAll("[data-ansicht]").forEach(b => b.onclick = () => {
   document.querySelectorAll("[data-ansicht]").forEach(x => x.setAttribute("aria-pressed", x === b));
   zeichne();
 });
+
+/* ---------- Test-Benachrichtigung ---------- */
+$("testBenachrichtigung").onclick = async () => {
+  if(!("Notification" in window)){
+    $("status").textContent = "⚠️ Dieser Browser unterstützt keine Benachrichtigungen.";
+    return;
+  }
+  let erlaubnis = Notification.permission;
+  if(erlaubnis === "default") erlaubnis = await Notification.requestPermission();
+  if(erlaubnis !== "granted"){
+    $("status").textContent = "⚠️ Benachrichtigungen sind nicht erlaubt.";
+    return;
+  }
+  new Notification("Hausaufgabenheft", { body: "Test-Benachrichtigung funktioniert." });
+  $("status").textContent = "✓ Test-Benachrichtigung ausgelöst.";
+};
 
 /* ---------- Firebase ---------- */
 const config = () => FESTE_CONFIG ?? lies(CONFIG, null);
