@@ -8,12 +8,56 @@
 <link rel="icon" href="/favicon.png" sizes="any">
 <meta name="theme-color" content="#111111">
 <script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js").catch(console.error);
-    });
+  const VAPID_PUBLIC_KEY = "DEIN_OEFFENTLICHER_VAPID_SCHLUESSEL";
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
   }
+
+  async function initPushNotifications() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      console.warn("Push wird von diesem Browser nicht unterstützt.");
+      return;
+    }
+
+    try {
+      const registration = await navigator.serviceWorker.register("/sw.js");
+
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        console.log("Benachrichtigungen wurden nicht erlaubt.");
+        return;
+      }
+
+      const existingSubscription = await registration.pushManager.getSubscription();
+      const subscription =
+        existingSubscription ||
+        (await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        }));
+
+      // Subscription an deine Vercel Serverless Function / Datenbank senden
+      await fetch("/api/save-subscription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription),
+      });
+
+      console.log("Push-Abo erfolgreich gespeichert.");
+    } catch (error) {
+      console.error("Fehler bei Push-Setup:", error);
+    }
+  }
+
+  window.addEventListener("load", () => {
+    initPushNotifications();
+  });
 </script>
+
 
     <style>
         :root {
