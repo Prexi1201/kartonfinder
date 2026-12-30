@@ -73,6 +73,7 @@
   #suche{margin:6px 0;border-radius:99px;padding:10px 16px}
   .ort{display:block;font-weight:600;font-size:.9rem}
   .notiz{font-weight:400;font-size:1rem}
+  .erinnerung-hinweis{display:inline-block;margin-top:4px;font-size:.82rem;color:var(--blass)}
   .fachfeld{display:flex;gap:8px;align-items:flex-end;min-width:0}
   .fachfeld label{flex:1;margin:0}
   #fachListe{margin:8px 0 14px;max-height:45vh;overflow:auto}
@@ -142,6 +143,9 @@
         <div id="raster"></div>
       </div>
     </div>
+    <label class="breit">Benachrichtigung am / um (optional)
+      <input id="erinnerungAm" type="datetime-local">
+    </label>
     <div class="knoepfe" style="align-self:end">
       <button class="voll" type="submit" id="speichern">Eintragen</button>
       <button type="button" id="abbrechen" hidden>Abbrechen</button>
@@ -243,6 +247,12 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-$
 const plus = n => { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+n); return d };
 const alsDatum = s => new Date(s + "T12:00:00");
 const format = d => d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
+const formatZeitpunkt = isoStr => {
+  if(!isoStr) return "";
+  const d = new Date(isoStr);
+  if(Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+};
 
 /* ---------- Speichern ---------- */
 const meldeFehler = e => { console.error(e); $("status").textContent = "⚠️ Firestore-Fehler: " + (e.code || e.message) };
@@ -280,12 +290,13 @@ function zeile(e, mitDatum){
   text.append(el("span","marke", `${emoji} ${name}`), el("b","", e.fach));
   if(ort(e)) text.append(el("span","ort", ort(e)));
   if(e.text) text.append(el("span","ort notiz", e.text));
+  if(e.erinnerungAm) text.append(el("span","erinnerung-hinweis", `⏰ Erinnerung: ${formatZeitpunkt(e.erinnerungAm)}`));
   if(mitDatum) text.append(el("span","", `  (${format(alsDatum(e.datum))})`));
   const aendern = el("button","klein","✏️"); aendern.type="button"; aendern.title="Bearbeiten";
   aendern.onclick = () => {
     bearbeiteId = e.id;
     zeigeFaecher(e.fach);
-    for(const f of ["art","fach","text","datum","seite","aufgabe"]) $(f).value = e[f] ?? "";
+    for(const f of ["art","fach","text","datum","seite","aufgabe","erinnerungAm"]) $(f).value = e[f] ?? "";
     const bekannt = [...$("material").options].some(o => o.value === (e.material ?? ""));
     $("material").value = bekannt ? e.material ?? "" : "anderes";
     $("anderes").value = bekannt ? "" : e.material;
@@ -318,7 +329,7 @@ function zeichne(){
   const worte = $("suche").value.toLowerCase().split(/\s+/).filter(Boolean);
   if(worte.length){ // die Suche durchsucht immer alle Einträge
     const treffer = sortiert.filter(e => {
-      const heu = [e.fach, e.text, ort(e), ARTEN[e.art]?.[1], format(alsDatum(e.datum))].join(" ").toLowerCase();
+      const heu = [e.fach, e.text, ort(e), ARTEN[e.art]?.[1], format(alsDatum(e.datum)), formatZeitpunkt(e.erinnerungAm)].join(" ").toLowerCase();
       return worte.every(w => heu.includes(w));
     });
     ziel.append(treffer.length ? block("Suchergebnisse", `${treffer.length}`, treffer, "", true) : el("div","leer","Nichts gefunden."));
@@ -414,7 +425,8 @@ const materialStand = () => $("anderesFeld").hidden = $("material").value !== "a
 $("material").onchange = materialStand;
 $("suche").oninput = () => zeichne();
 function formularLeeren(){
-  bearbeiteId = null; $("formular").reset(); $("datum").value = iso(plus(1)); materialStand(); zeigeDatum(); offen(false);
+  bearbeiteId = null; $("formular").reset(); $("datum").value = iso(plus(1)); $("erinnerungAm").value = "";
+  materialStand(); zeigeDatum(); offen(false);
   $("speichern").textContent = "Eintragen"; $("abbrechen").hidden = true;
 }
 $("formular").onsubmit = ev => {
@@ -422,12 +434,14 @@ $("formular").onsubmit = ev => {
   const fach = $("fach").value.trim(), text = $("text").value.trim();
   const seite = $("seite").value.trim(), aufgabe = $("aufgabe").value.trim();
   const material = $("material").value === "anderes" ? $("anderes").value.trim() : $("material").value;
+  const erinnerungAm = $("erinnerungAm").value;
   if(!fach) return;
   if(!text && !seite && !aufgabe){ alert("Bitte trage eine Seite, Aufgabe oder ein Thema ein."); return }
   const alt = eintraege.find(x => x.id === bearbeiteId);
   speichere({
     id: bearbeiteId ?? (Date.now().toString(36) + Math.random().toString(36).slice(2,8)),
     art: $("art").value, fach, text, material, seite, aufgabe, datum: $("datum").value,
+    erinnerungAm,
     erledigt: alt?.erledigt ?? false
   });
   formularLeeren();
