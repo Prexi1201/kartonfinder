@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mein Hausaufgabenheft</title>
+<style>
+  :root{
+    --tisch:#2f4858; --papier:#fffdf6; --linie:#cfe0f0; --rand:#e4808a;
+    --tinte:#1f2a44; --blass:#6b7490; --ha:#2563a8; --arbeit:#c0303c; --ok:#2e7d4f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--tisch);color:var(--tinte);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 10px 60px}
+  .heft{max-width:760px;margin:0 auto;background:var(--papier);border-radius:6px 14px 14px 6px;box-shadow:0 12px 40px #0006;position:relative;padding:20px 18px 32px 56px}
+  .heft::before{content:"";position:absolute;top:0;bottom:0;left:42px;width:2px;background:var(--rand)}
+  .heft::after{content:"";position:absolute;top:16px;bottom:16px;left:12px;width:16px;
+    background:radial-gradient(circle at 8px 8px,var(--tisch) 6px,transparent 7px) 0 0/16px 44px}
+  h1{font:700 2rem/1.1 "Segoe Print","Bradley Hand","Comic Sans MS",cursive;margin:0}
+  h2{font-size:1rem;margin:0}
+  .kopf{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:1.5px solid var(--tinte);background:transparent;border-radius:8px;padding:7px 12px}
+  button.voll{background:var(--tinte);color:#fff}
+  button.klein{border:0;padding:4px 7px;color:var(--blass)}
+  :focus-visible{outline:3px solid #f2b63c;outline-offset:2px}
+  #status{font-size:.85rem;color:var(--blass);margin:6px 0 16px}
+  form.eintrag{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1.5px dashed #9aa8c4;border-radius:10px;padding:12px;background:#fff}
+  label{display:flex;flex-direction:column;font-size:.8rem;color:var(--blass);gap:3px;min-width:0}
+  input,select,textarea{font-size:1rem;color:var(--tinte);border:1px solid #b7c2da;border-radius:7px;padding:8px;background:#fff;width:100%;min-width:0}
+  textarea{resize:vertical;min-height:60px}
+  .breit{grid-column:1/-1}
+  .knoepfe{display:flex;gap:8px;flex-wrap:wrap}
+  .tabs{display:flex;gap:6px;margin:20px 0 6px;flex-wrap:wrap}
+  .tabs button[aria-pressed="true"]{background:var(--tinte);color:#fff}
+  .tag{border-bottom:1.5px solid var(--linie);padding:10px 0 8px}
+  .tag h2{display:flex;gap:8px;align-items:baseline}
+  .tag h2 span{font-weight:400;color:var(--blass);font-size:.85rem}
+  .tag.heute{background:linear-gradient(90deg,#fff3bd,transparent)}
+  .tag.wochenende h2{color:var(--blass)}
+  .tag.spaet h2{color:var(--arbeit)}
+  ul{list-style:none;margin:6px 0 0;padding:0}
+  li{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+  li input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--ok)}
+  .text{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+  .marke{display:inline-block;font-size:.72rem;font-weight:700;border:1.5px solid;border-radius:5px;padding:0 5px;margin-right:6px;color:var(--ha);white-space:nowrap}
+  li.arbeit .marke{color:#fff;background:var(--arbeit);border-color:var(--arbeit)}
+  li.erledigt .text{text-decoration:line-through;color:var(--blass)}
+  .leer{color:var(--blass);padding:14px 0}
+  dialog{border:0;border-radius:12px;padding:18px;width:min(520px,94vw);background:var(--papier);color:var(--tinte)}
+  dialog::backdrop{background:#0008}
+  dialog h2{margin-bottom:8px}
+  dialog p{font-size:.9rem;margin:6px 0 10px}
+  dialog label{margin-bottom:10px}
+  pre{background:#eef2fb;padding:8px;border-radius:8px;font-size:.75rem;overflow:auto}
+  .fehler{color:var(--arbeit);font-size:.9rem;min-height:1.2em}
+  [hidden]{display:none!important}
+  @media(max-width:520px){
+    .heft{padding:16px 12px 24px 40px}.heft::before{left:30px}.heft::after{left:7px}
+    h1{font-size:1.6rem}form.eintrag{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<main class="heft">
+  <div class="kopf">
+    <h1>Hausaufgabenheft</h1>
+    <button id="cloudKnopf" type="button">☁️ Firebase verbinden</button>
+  </div>
+  <div id="status" role="status"></div>
+
+  <form class="eintrag" id="formular">
+    <label>Art
+      <select id="art"><option value="hausaufgabe">Hausaufgabe</option><option value="arbeit">Arbeit / Test</option></select>
+    </label>
+    <label>Fach
+      <input id="fach" required maxlength="60" list="faecher" placeholder="z. B. Mathe">
+    </label>
+    <label class="breit">Aufgabe bzw. Thema
+      <textarea id="text" required maxlength="2000" placeholder="z. B. Buch S. 42, Nr. 3–5"></textarea>
+    </label>
+    <label>Fällig am
+      <input id="datum" type="date" required>
+    </label>
+    <div class="knoepfe" style="align-self:end">
+      <button class="voll" type="submit" id="speichern">Eintragen</button>
+      <button type="button" id="abbrechen" hidden>Abbrechen</button>
+    </div>
+    <datalist id="faecher"><option>Mathe<option>Deutsch<option>Englisch<option>Biologie<option>Physik<option>Chemie<option>Geschichte<option>Erdkunde</datalist>
+  </form>
+
+  <div class="tabs">
+    <button type="button" data-ansicht="tage" aria-pressed="true">Nächste 14 Tage</button>
+    <button type="button" data-ansicht="alle" aria-pressed="false">Alle Einträge</button>
+  </div>
+  <div id="liste"></div>
+</main>
+
+<dialog id="cloudDialog">
+  <h2>Firebase Firestore</h2>
+
+  <section id="schrittConfig">
+    <p>Füge hier die <b>firebaseConfig</b> aus deiner Firebase-Konsole ein (Projekteinstellungen → Deine Apps → Web-App).</p>
+    <label>Konfiguration
+      <textarea id="configText" rows="8" spellcheck="false" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  projectId: "...",
+  appId: "..."
+};'></textarea>
+    </label>
+    <button class="voll" type="button" id="configSpeichern">Verbinden</button>
+  </section>
+
+  <section id="schrittLogin" hidden>
+    <p>Melde dich an. Mit demselben Konto siehst du dein Heft auf jedem Gerät.</p>
+    <label>E-Mail <input id="email" type="email" autocomplete="username"></label>
+    <label>Passwort (mind. 6 Zeichen) <input id="passwort" type="password" autocomplete="current-password"></label>
+    <div class="knoepfe">
+      <button class="voll" type="button" id="anmelden">Anmelden</button>
+      <button type="button" id="registrieren">Neues Konto</button>
+      <button type="button" class="klein" id="vergessen">Passwort vergessen</button>
+    </div>
+  </section>
+
+  <section id="schrittKonto" hidden>
+    <p>Angemeldet als <b id="wer"></b></p>
+    <button type="button" id="abmelden">Abmelden</button>
+  </section>
+
+  <div class="fehler" id="meldung" role="alert"></div>
+  <div class="knoepfe" style="justify-content:space-between">
+    <button type="button" class="klein" id="trennen" hidden>Firebase-Verbindung entfernen</button>
+    <button type="button" id="zu">Schließen</button>
+  </div>
+</dialog>
+
+<script type="module">
+// Optional: Konfiguration fest eintragen, dann muss man sie nicht auf jedem Gerät einfügen.
+const FESTE_CONFIG = null; // z. B. { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." }
+
+const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
+const LOKAL = "hausaufgabenheft.eintraege";
+const CONFIG = "hausaufgabenheft.firebaseConfig";
+const $ = id => document.getElementById(id);
+
+function lies(key, ersatz){ try{ return JSON.parse(localStorage.getItem(key)) ?? ersatz }catch{ return ersatz } }
+function schreib(key, wert){
+  try{ localStorage.setItem(key, JSON.stringify(wert)); return true }
+  catch{ $("status").textContent = "⚠️ Speichern auf diesem Gerät nicht möglich."; return false }
+}
+
+let eintraege = lies(LOKAL, []);
+let ansicht = "tage";
+let bearbeiteId = null;
+let fb = null;      // Firebase-Funktionen, sobald verbunden
+let nutzer = null;
+let stopp = null;   // beendet den Live-Abgleich
+
+/* ---------- Datum (immer lokale Zeit) ---------- */
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const plus = n => { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+n); return d };
+const alsDatum = s => new Date(s + "T12:00:00");
+const format = d => d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
+
+/* ---------- Speichern ---------- */
+const meldeFehler = e => { console.error(e); $("status").textContent = "⚠️ Firestore-Fehler: " + (e.code || e.message) };
+const ref = id => fb.doc(fb.db, "users", nutzer.uid, "eintraege", id);
+
+function speichere(e){
+  if(nutzer){ fb.setDoc(ref(e.id), e).catch(meldeFehler); return } // Anzeige kommt über onSnapshot
+  eintraege = [...eintraege.filter(x => x.id !== e.id), e];
+  schreib(LOKAL, eintraege); zeichne();
+}
+function loesche(id){
+  if(nutzer){ fb.deleteDoc(ref(id)).catch(meldeFehler); return }
+  eintraege = eintraege.filter(x => x.id !== id);
+  schreib(LOKAL, eintraege); zeichne();
+}
+
+/* ---------- Anzeige ---------- */
+function el(tag, klasse, text){
+  const n = document.createElement(tag);
+  if(klasse) n.className = klasse;
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+function zeile(e, mitDatum){
+  const li = el("li", `${e.art}${e.erledigt ? " erledigt" : ""}`);
+  const box = el("input"); box.type = "checkbox"; box.checked = e.erledigt;
+  box.setAttribute("aria-label", `${e.fach} erledigt`);
+  box.onchange = () => speichere({...e, erledigt: box.checked});
+  const text = el("div","text");
+  text.append(el("span","marke", e.art === "arbeit" ? "ARBEIT" : "HA"), el("b","", e.fach + ": "), e.text);
+  if(mitDatum) text.append(el("span","", `  (${format(alsDatum(e.datum))})`));
+  const aendern = el("button","klein","✏️"); aendern.type="button"; aendern.title="Bearbeiten";
+  aendern.onclick = () => {
+    bearbeiteId = e.id;
+    for(const f of ["art","fach","text","datum"]) $(f).value = e[f];
+    $("speichern").textContent = "Änderung speichern"; $("abbrechen").hidden = false;
+    $("formular").scrollIntoView({behavior:"smooth"}); $("text").focus({preventScroll:true});
+  };
+  const weg = el("button","klein","🗑️"); weg.type="button"; weg.title="Löschen";
+  weg.onclick = () => { if(confirm(`„${e.fach}: ${e.text}“ löschen?`)) loesche(e.id) };
+  li.append(box, text, aendern, weg);
+  return li;
+}
+
+function block(titel, neben, liste, klasse, mitDatum){
+  const s = el("section", "tag " + klasse);
+  const h = el("h2","",titel); h.append(el("span","",neben)); s.append(h);
+  if(liste.length){
+    const ul = el("ul");
+    liste.forEach(e => ul.append(zeile(e, mitDatum)));
+    s.append(ul);
+  }
+  return s;
+}
+
+function zeichne(){
+  const ziel = $("liste"); ziel.replaceChildren();
+  const sortiert = [...eintraege].sort((a,b) =>
+    a.datum.localeCompare(b.datum) || a.erledigt - b.erledigt || a.art.localeCompare(b.art) || a.fach.localeCompare(b.fach));
+
+  if(ansicht === "alle"){
+    if(!sortiert.length) ziel.append(el("div","leer","Noch nichts eingetragen."));
+    else ziel.append(block("Alle Einträge", `${sortiert.length}`, sortiert, "", true));
+    return;
+  }
+  const heute = iso(plus(0));
+  const spaet = sortiert.filter(e => e.datum < heute && !e.erledigt);
+  if(spaet.length) ziel.append(block("Überfällig", "noch offen", spaet, "spaet", true));
+
+  // heute + die nächsten 14 Tage
+  for(let i = 0; i <= 14; i++){
+    const d = plus(i), tag = iso(d);
+    const liste = sortiert.filter(e => e.datum === tag);
+    const name = i === 0 ? "Heute" : i === 1 ? "Morgen" : d.toLocaleDateString("de-DE",{weekday:"long"});
+    const klasse = (i === 0 ? "heute " : "") + ([0,6].includes(d.getDay()) ? "wochenende" : "");
+    ziel.append(block(name, format(d), liste, klasse, false));
+  }
+}
+
+/* ---------- Formular ---------- */
+function formularLeeren(){
+  bearbeiteId = null; $("formular").reset(); $("datum").value = iso(plus(1));
+  $("speichern").textContent = "Eintragen"; $("abbrechen").hidden = true;
+}
+$("formular").onsubmit = ev => {
+  ev.preventDefault();
+  const fach = $("fach").value.trim(), text = $("text").value.trim();
+  if(!fach || !text) return;
+  const alt = eintraege.find(x => x.id === bearbeiteId);
+  speichere({
+    id: bearbeiteId ?? (Date.now().toString(36) + Math.random().toString(36).slice(2,8)),
+    art: $("art").value, fach, text, datum: $("datum").value,
+    erledigt: alt?.erledigt ?? false
+  });
+  formularLeeren();
+};
+$("abbrechen").onclick = formularLeeren;
+document.querySelectorAll("[data-ansicht]").forEach(b => b.onclick = () => {
+  ansicht = b.dataset.ansicht;
+  document.querySelectorAll("[data-ansicht]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  zeichne();
+});
+
+/* ---------- Firebase ---------- */
+const config = () => FESTE_CONFIG ?? lies(CONFIG, null);
+
+function dialogStand(){
+  $("schrittConfig").hidden = !!config();
+  $("schrittLogin").hidden = !config() || !!nutzer;
+  $("schrittKonto").hidden = !nutzer;
+  $("trennen").hidden = !config() || !!FESTE_CONFIG;
+  $("wer").textContent = nutzer?.email ?? "";
+  $("cloudKnopf").textContent = nutzer ? "☁️ Verbunden" : config() ? "☁️ Anmelden" : "☁️ Firebase verbinden";
+}
+
+const TEXTE = {
+  "auth/invalid-credential":"E-Mail oder Passwort ist falsch.",
+  "auth/email-already-in-use":"Für diese E-Mail gibt es schon ein Konto.",
+  "auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.",
+  "auth/invalid-email":"Die E-Mail-Adresse ist ungültig.",
+  "auth/missing-password":"Bitte ein Passwort eingeben.",
+  "auth/operation-not-allowed":"Aktiviere in der Konsole unter Authentication die Methode E-Mail/Passwort.",
+  "auth/configuration-not-found":"Richte in der Konsole zuerst Authentication ein.",
+  "auth/network-request-failed":"Keine Internetverbindung."
+};
+const zeige = e => $("meldung").textContent = TEXTE[e.code] ?? ("Fehler: " + (e.code || e.message));
+
+async function verbinde(){
+  if(!config()) { $("status").textContent = "Nur auf diesem Gerät gespeichert."; dialogStand(); return }
+  $("status").textContent = "Verbinde mit Firebase …";
+  try{
+    const [app, auth, store] = await Promise.all(
+      ["firebase-app.js","firebase-auth.js","firebase-firestore.js"].map(f => import(SDK + f)));
+    const instanz = app.initializeApp(config());
+    let db;
+    try{ // Offline-Zwischenspeicher
+      db = store.initializeFirestore(instanz, {localCache: store.persistentLocalCache({tabManager: store.persistentMultipleTabManager()})});
+    }catch{ db = store.getFirestore(instanz) }
+    fb = {...auth, ...store, auth: auth.getAuth(instanz), db};
+    fb.onAuthStateChanged(fb.auth, angemeldet);
+  }catch(e){
+    console.error(e);
+    $("status").textContent = "⚠️ Firebase nicht erreichbar. Einträge bleiben auf diesem Gerät.";
+    zeige(e); dialogStand();
+  }
+}
+
+function angemeldet(user){
+  stopp?.(); stopp = null;
+  nutzer = user; formularLeeren();
+  if(!user){
+    eintraege = lies(LOKAL, []);
+    $("status").textContent = "Nicht angemeldet – nur auf diesem Gerät gespeichert.";
+    dialogStand(); zeichne(); return;
+  }
+  const lokal = lies(LOKAL, []);
+  if(lokal.length && confirm(`${lokal.length} Einträge von diesem Gerät in dein Konto ${user.email} übertragen?`)){
+    Promise.all(lokal.map(e => fb.setDoc(ref(e.id), e))).then(() => schreib(LOKAL, [])).catch(meldeFehler);
+  }
+  eintraege = []; zeichne(); dialogStand();
+  stopp = fb.onSnapshot(fb.collection(fb.db, "users", user.uid, "eintraege"), {includeMetadataChanges:true}, snap => {
+    eintraege = snap.docs.map(d => d.data());
+    $("status").textContent = snap.metadata.hasPendingWrites ? "Wird synchronisiert …"
+      : snap.metadata.fromCache ? "Offline – wird später synchronisiert." : "✓ Mit Firestore synchronisiert.";
+    zeichne();
+  }, meldeFehler);
+}
+
+$("cloudKnopf").onclick = () => { $("meldung").textContent = ""; dialogStand(); $("cloudDialog").showModal() };
+$("zu").onclick = () => $("cloudDialog").close();
+
+$("configSpeichern").onclick = () => {
+  const roh = $("configText").value, c = {};
+  for(const k of ["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId"]){
+    const m = roh.match(new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`));
+    if(m) c[k] = m[1];
+  }
+  if(!c.apiKey || !c.projectId || !c.authDomain){ $("meldung").textContent = "apiKey, authDomain und projectId werden gebraucht."; return }
+  if(schreib(CONFIG, c)) location.reload();
+};
+$("trennen").onclick = async () => {
+  if(!confirm("Verbindung auf diesem Gerät entfernen? Die Daten in Firestore bleiben erhalten.")) return;
+  if(nutzer) await fb.signOut(fb.auth);
+  try{ localStorage.removeItem(CONFIG) }catch{}
+  location.reload();
+};
+
+async function konto(aktion){
+  $("meldung").textContent = "";
+  if(!fb){ $("meldung").textContent = "Firebase ist noch nicht geladen."; return }
+  try{ await aktion($("email").value.trim(), $("passwort").value); $("passwort").value = "" }
+  catch(e){ zeige(e) }
+}
+$("anmelden").onclick = () => konto(async (m,p) => { await fb.signInWithEmailAndPassword(fb.auth,m,p); $("cloudDialog").close() });
+$("registrieren").onclick = () => konto(async (m,p) => { await fb.createUserWithEmailAndPassword(fb.auth,m,p); $("cloudDialog").close() });
+$("vergessen").onclick = () => konto(async m => { await fb.sendPasswordResetEmail(fb.auth,m); $("meldung").textContent = "Falls es das Konto gibt, ist eine E-Mail unterwegs." });
+$("abmelden").onclick = () => konto(async () => { await fb.signOut(fb.auth); $("cloudDialog").close() });
+
+formularLeeren(); dialogStand(); zeichne(); verbinde();
+</script>
+</body>
+</html>
