@@ -72,6 +72,10 @@
   #suche{margin:6px 0;border-radius:99px;padding:10px 16px}
   .ort{display:block;font-weight:600;font-size:.9rem}
   .notiz{font-weight:400;font-size:1rem}
+  .fachfeld{display:flex;gap:8px;align-items:flex-end;min-width:0}
+  .fachfeld label{flex:1;margin:0}
+  #fachListe{margin:8px 0 14px;max-height:45vh;overflow:auto}
+  #fachListe li{justify-content:space-between;align-items:center;border-bottom:1px solid var(--linie)}
   [hidden]{display:none!important}
   @media(max-width:520px){
     .heft{padding:16px 12px 24px 40px}.heft::before{left:30px}.heft::after{left:7px}
@@ -92,9 +96,10 @@
     <label>Art
       <select id="art"></select>
     </label>
-    <label>Fach
-      <input id="fach" required maxlength="60" list="faecher" placeholder="z. B. Mathe">
-    </label>
+    <div class="fachfeld">
+      <label>Fach <select id="fach" required></select></label>
+      <button type="button" id="faecherKnopf" title="Fächer verwalten" aria-label="Fächer verwalten">➕</button>
+    </div>
     <label>Material
       <select id="material">
         <option value="">– keins –</option>
@@ -136,7 +141,6 @@
       <button class="voll" type="submit" id="speichern">Eintragen</button>
       <button type="button" id="abbrechen" hidden>Abbrechen</button>
     </div>
-    <datalist id="faecher"><option>Mathe<option>Deutsch<option>Englisch<option>Biologie<option>Physik<option>Chemie<option>Geschichte<option>Erdkunde</datalist>
   </form>
 
   <div class="tabs">
@@ -146,6 +150,16 @@
   <input id="suche" type="search" placeholder="🔍 Suchen: Fach, Thema, Seite, Art, Datum …" aria-label="Einträge durchsuchen">
   <div id="liste"></div>
 </main>
+
+<dialog id="faecherDialog">
+  <h2>Meine Fächer</h2>
+  <form id="fachFormular" class="fachfeld">
+    <label>Neues Fach <input id="neuesFach" maxlength="60" placeholder="z. B. Musik"></label>
+    <button class="voll" type="submit">Hinzufügen</button>
+  </form>
+  <ul id="fachListe"></ul>
+  <div class="knoepfe" style="justify-content:flex-end"><button type="button" id="faecherZu">Fertig</button></div>
+</dialog>
 
 <dialog id="cloudDialog">
   <h2>Firebase Firestore</h2>
@@ -199,6 +213,7 @@ const $ = id => document.getElementById(id);
 const ARTEN = {
   hausaufgabe:   ["📝", "Hausaufgabe",   "#2563a8"],
   arbeit:        ["🚨", "Klassenarbeit", "#c0303c"],
+  test:          ["✏️", "Test",          "#0f7c86"],
   vortrag:       ["🎤", "Vortrag",       "#7b3fa0"],
   referat:       ["📚", "Referat",       "#2e7d4f"],
   liedkontrolle: ["🎵", "Liedkontrolle", "#b3540a"]
@@ -264,6 +279,7 @@ function zeile(e, mitDatum){
   const aendern = el("button","klein","✏️"); aendern.type="button"; aendern.title="Bearbeiten";
   aendern.onclick = () => {
     bearbeiteId = e.id;
+    zeigeFaecher(e.fach);
     for(const f of ["art","fach","text","datum","seite","aufgabe"]) $(f).value = e[f] ?? "";
     const bekannt = [...$("material").options].some(o => o.value === (e.material ?? ""));
     $("material").value = bekannt ? e.material ?? "" : "anderes";
@@ -321,6 +337,44 @@ function zeichne(){
     ziel.append(block(name, format(d), liste, klasse, false));
   }
 }
+
+/* ---------- Fächer ---------- */
+const FAECHER = "hausaufgabenheft.faecher";
+const STANDARD = ["Mathe","Deutsch","Englisch","Biologie","Physik","Chemie","Geschichte","Erdkunde"];
+let faecher = lies(FAECHER, STANDARD);
+let stoppFaecher = null;
+const faecherRef = () => fb.doc(fb.db, "users", nutzer.uid, "einstellungen", "faecher");
+
+function zeigeFaecher(wahl = $("fach").value){
+  const namen = [...faecher].sort((a,b) => a.localeCompare(b,"de"));
+  const auswahl = wahl && !namen.includes(wahl) ? [...namen, wahl] : namen;
+  $("fach").replaceChildren(new Option("– Fach wählen –", ""), ...auswahl.map(n => new Option(n, n)));
+  $("fach").value = wahl;
+  $("fachListe").replaceChildren(...namen.map(n => {
+    const li = el("li"), weg = el("button","klein","🗑️");
+    weg.type = "button"; weg.setAttribute("aria-label", `${n} entfernen`);
+    weg.onclick = () => { if(confirm(`Fach „${n}“ aus der Liste entfernen? Deine Einträge bleiben.`)) speichereFaecher(faecher.filter(x => x !== n)) };
+    li.append(el("span","",n), weg);
+    return li;
+  }));
+}
+function speichereFaecher(liste){
+  faecher = liste;
+  if(nutzer) fb.setDoc(faecherRef(), {liste}).catch(meldeFehler);
+  else schreib(FAECHER, liste);
+  zeigeFaecher();
+}
+$("faecherKnopf").onclick = () => $("faecherDialog").showModal();
+$("faecherZu").onclick = () => $("faecherDialog").close();
+$("fachFormular").onsubmit = ev => {
+  ev.preventDefault();
+  const neu = $("neuesFach").value.trim();
+  if(!neu) return;
+  const da = faecher.find(f => f.toLowerCase() === neu.toLowerCase());
+  if(!da) speichereFaecher([...faecher, neu]);
+  zeigeFaecher(da ?? neu); // gleich im Formular auswählen
+  $("neuesFach").value = ""; $("neuesFach").focus();
+};
 
 /* ---------- Kalender ---------- */
 let monat; // erster Tag des angezeigten Monats
@@ -425,10 +479,11 @@ async function verbinde(){
 }
 
 function angemeldet(user){
-  stopp?.(); stopp = null;
+  stopp?.(); stopp = null; stoppFaecher?.(); stoppFaecher = null;
   nutzer = user; formularLeeren();
   if(!user){
     eintraege = lies(LOKAL, []);
+    faecher = lies(FAECHER, STANDARD); zeigeFaecher();
     $("status").textContent = "Nicht angemeldet – nur auf diesem Gerät gespeichert.";
     dialogStand(); zeichne(); return;
   }
@@ -437,6 +492,10 @@ function angemeldet(user){
     Promise.all(lokal.map(e => fb.setDoc(ref(e.id), e))).then(() => schreib(LOKAL, [])).catch(meldeFehler);
   }
   eintraege = []; zeichne(); dialogStand();
+  stoppFaecher = fb.onSnapshot(faecherRef(), {includeMetadataChanges:true}, snap => {
+    if(snap.exists()){ faecher = snap.data().liste; zeigeFaecher() }
+    else if(!snap.metadata.fromCache) speichereFaecher(faecher); // erstes Mal: Liste ins Konto übernehmen
+  }, meldeFehler);
   stopp = fb.onSnapshot(fb.collection(fb.db, "users", user.uid, "eintraege"), {includeMetadataChanges:true}, snap => {
     eintraege = snap.docs.map(d => d.data());
     $("status").textContent = snap.metadata.hasPendingWrites ? "Wird synchronisiert …"
@@ -475,7 +534,7 @@ $("registrieren").onclick = () => konto(async (m,p) => { await fb.createUserWith
 $("vergessen").onclick = () => konto(async m => { await fb.sendPasswordResetEmail(fb.auth,m); $("meldung").textContent = "Falls es das Konto gibt, ist eine E-Mail unterwegs." });
 $("abmelden").onclick = () => konto(async () => { await fb.signOut(fb.auth); $("cloudDialog").close() });
 
-formularLeeren(); dialogStand(); zeichne(); verbinde();
+zeigeFaecher(); formularLeeren(); dialogStand(); zeichne(); verbinde();
 </script>
 </body>
 </html>
