@@ -7,7 +7,7 @@
 <style>
   :root{
     --tisch:#2f4858; --papier:#fffdf6; --linie:#cfe0f0; --rand:#e4808a;
-    --tinte:#1f2a44; --blass:#6b7490; --ha:#2563a8; --arbeit:#c0303c; --ok:#2e7d4f;
+    --tinte:#1f2a44; --blass:#6b7490; --arbeit:#c0303c; --ok:#2e7d4f;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--tisch);color:var(--tinte);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 10px 60px}
@@ -17,6 +17,7 @@
     background:radial-gradient(circle at 8px 8px,var(--tisch) 6px,transparent 7px) 0 0/16px 44px}
   h1{font:700 2rem/1.1 "Segoe Print","Bradley Hand","Comic Sans MS",cursive;margin:0}
   h2{font-size:1rem;margin:0}
+  .zurueck{display:inline-block;margin-bottom:12px;padding:6px 12px;border:1.5px solid var(--tinte);border-radius:8px;color:var(--tinte);text-decoration:none}
   .kopf{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
   button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer;border:1.5px solid var(--tinte);background:transparent;border-radius:8px;padding:7px 12px}
@@ -42,8 +43,8 @@
   li{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
   li input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--ok)}
   .text{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
-  .marke{display:inline-block;font-size:.72rem;font-weight:700;border:1.5px solid;border-radius:5px;padding:0 5px;margin-right:6px;color:var(--ha);white-space:nowrap}
-  li.arbeit .marke{color:#fff;background:var(--arbeit);border-color:var(--arbeit)}
+  .marke{display:inline-block;font-size:.72rem;font-weight:700;border:1.5px solid;border-radius:5px;padding:1px 6px;margin-right:6px;color:#fff;background:var(--farbe);border-color:var(--farbe);white-space:nowrap}
+  li{border-left:4px solid var(--farbe);padding-left:8px!important;margin-bottom:4px}
   li.erledigt .text{text-decoration:line-through;color:var(--blass)}
   .leer{color:var(--blass);padding:14px 0}
   dialog{border:0;border-radius:12px;padding:18px;width:min(520px,94vw);background:var(--papier);color:var(--tinte)}
@@ -53,6 +54,24 @@
   dialog label{margin-bottom:10px}
   pre{background:#eef2fb;padding:8px;border-radius:8px;font-size:.75rem;overflow:auto}
   .fehler{color:var(--arbeit);font-size:.9rem;min-height:1.2em}
+  .paar{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+  .titel{font-size:.8rem;color:var(--blass)}
+  .datumfeld{display:flex;flex-direction:column;gap:6px;min-width:0}
+  #datumKnopf{text-align:left;font-weight:700;background:#fff3bd;border-color:#e0b93a;padding:11px 12px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips button{font-size:.85rem;border-radius:99px;padding:4px 12px;border-color:#b7c2da}
+  #kalender{border:1px solid #b7c2da;border-radius:12px;overflow:hidden;background:var(--papier);max-width:360px}
+  .monat{display:flex;justify-content:space-between;align-items:center;background:var(--arbeit);color:#fff;padding:6px}
+  .monat button{color:#fff;border:0;font-size:1.5rem;line-height:1;padding:4px 14px}
+  #raster{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:8px;text-align:center}
+  #raster span{font-size:.75rem;color:var(--blass);padding:4px 0}
+  #raster button{border:0;border-radius:50%;aspect-ratio:1;padding:0}
+  #raster button.we{color:var(--arbeit)}
+  #raster button.jetzt{box-shadow:inset 0 0 0 2px #e0b93a}
+  #raster button[aria-pressed="true"]{background:var(--tinte);color:#fff}
+  #suche{margin:6px 0;border-radius:99px;padding:10px 16px}
+  .ort{display:block;font-weight:600;font-size:.9rem}
+  .notiz{font-weight:400;font-size:1rem}
   [hidden]{display:none!important}
   @media(max-width:520px){
     .heft{padding:16px 12px 24px 40px}.heft::before{left:30px}.heft::after{left:7px}
@@ -62,6 +81,7 @@
 </head>
 <body>
 <main class="heft">
+  <a class="zurueck" href="index.html">← Zurück</a>
   <div class="kopf">
     <h1>Hausaufgabenheft</h1>
     <button id="cloudKnopf" type="button">☁️ Firebase verbinden</button>
@@ -70,17 +90,48 @@
 
   <form class="eintrag" id="formular">
     <label>Art
-      <select id="art"><option value="hausaufgabe">Hausaufgabe</option><option value="arbeit">Arbeit / Test</option></select>
+      <select id="art"></select>
     </label>
     <label>Fach
       <input id="fach" required maxlength="60" list="faecher" placeholder="z. B. Mathe">
     </label>
-    <label class="breit">Aufgabe bzw. Thema
-      <textarea id="text" required maxlength="2000" placeholder="z. B. Buch S. 42, Nr. 3–5"></textarea>
+    <label>Material
+      <select id="material">
+        <option value="">– keins –</option>
+        <option value="Buch">📘 Buch</option>
+        <option value="Arbeitsheft">📒 Arbeitsheft</option>
+        <option value="Arbeitsblatt">📄 Arbeitsblatt</option>
+        <option value="anderes">✨ Anderes</option>
+      </select>
     </label>
-    <label>Fällig am
-      <input id="datum" type="date" required>
+    <label id="anderesFeld" hidden>Was genau?
+      <input id="anderes" maxlength="60" placeholder="z. B. Hefter, Lernapp">
     </label>
+    <div class="breit paar">
+      <label>Seite <input id="seite" maxlength="40" placeholder="z. B. 42"></label>
+      <label>Aufgaben <input id="aufgabe" maxlength="80" placeholder="z. B. 3, 4a, 5"></label>
+    </div>
+    <label class="breit">Thema / Notiz
+      <textarea id="text" maxlength="2000" placeholder="z. B. Vokabeln lernen"></textarea>
+    </label>
+    <div class="breit datumfeld">
+      <span class="titel">Fällig am</span>
+      <input id="datum" type="hidden">
+      <button type="button" id="datumKnopf" aria-expanded="false" aria-controls="kalender"></button>
+      <div class="chips">
+        <button type="button" data-plus="1">Morgen</button>
+        <button type="button" data-plus="2">Übermorgen</button>
+        <button type="button" data-plus="7">In 1 Woche</button>
+      </div>
+      <div id="kalender" hidden>
+        <div class="monat">
+          <button type="button" id="zurueckMonat" aria-label="Voriger Monat">‹</button>
+          <b id="monatName" aria-live="polite"></b>
+          <button type="button" id="vorMonat" aria-label="Nächster Monat">›</button>
+        </div>
+        <div id="raster"></div>
+      </div>
+    </div>
     <div class="knoepfe" style="align-self:end">
       <button class="voll" type="submit" id="speichern">Eintragen</button>
       <button type="button" id="abbrechen" hidden>Abbrechen</button>
@@ -92,6 +143,7 @@
     <button type="button" data-ansicht="tage" aria-pressed="true">Nächste 14 Tage</button>
     <button type="button" data-ansicht="alle" aria-pressed="false">Alle Einträge</button>
   </div>
+  <input id="suche" type="search" placeholder="🔍 Suchen: Fach, Thema, Seite, Art, Datum …" aria-label="Einträge durchsuchen">
   <div id="liste"></div>
 </main>
 
@@ -143,6 +195,16 @@ const LOKAL = "hausaufgabenheft.eintraege";
 const CONFIG = "hausaufgabenheft.firebaseConfig";
 const $ = id => document.getElementById(id);
 
+// Arten: [Emoji, Name, Farbe]
+const ARTEN = {
+  hausaufgabe:   ["📝", "Hausaufgabe",   "#2563a8"],
+  arbeit:        ["🚨", "Klassenarbeit", "#c0303c"],
+  vortrag:       ["🎤", "Vortrag",       "#7b3fa0"],
+  referat:       ["📚", "Referat",       "#2e7d4f"],
+  liedkontrolle: ["🎵", "Liedkontrolle", "#b3540a"]
+};
+for(const [wert, [emoji, name]] of Object.entries(ARTEN)) $("art").add(new Option(`${emoji} ${name}`, wert));
+
 function lies(key, ersatz){ try{ return JSON.parse(localStorage.getItem(key)) ?? ersatz }catch{ return ersatz } }
 function schreib(key, wert){
   try{ localStorage.setItem(key, JSON.stringify(wert)); return true }
@@ -185,23 +247,33 @@ function el(tag, klasse, text){
   return n;
 }
 
+const ort = e => [e.material, e.seite && `S. ${e.seite}`, e.aufgabe && `Aufg. ${e.aufgabe}`].filter(Boolean).join(" · ");
+
 function zeile(e, mitDatum){
-  const li = el("li", `${e.art}${e.erledigt ? " erledigt" : ""}`);
+  const [emoji, name, farbe] = ARTEN[e.art] ?? ARTEN.hausaufgabe;
+  const li = el("li", e.erledigt ? "erledigt" : "");
+  li.style.setProperty("--farbe", farbe);
   const box = el("input"); box.type = "checkbox"; box.checked = e.erledigt;
   box.setAttribute("aria-label", `${e.fach} erledigt`);
   box.onchange = () => speichere({...e, erledigt: box.checked});
   const text = el("div","text");
-  text.append(el("span","marke", e.art === "arbeit" ? "ARBEIT" : "HA"), el("b","", e.fach + ": "), e.text);
+  text.append(el("span","marke", `${emoji} ${name}`), el("b","", e.fach));
+  if(ort(e)) text.append(el("span","ort", ort(e)));
+  if(e.text) text.append(el("span","ort notiz", e.text));
   if(mitDatum) text.append(el("span","", `  (${format(alsDatum(e.datum))})`));
   const aendern = el("button","klein","✏️"); aendern.type="button"; aendern.title="Bearbeiten";
   aendern.onclick = () => {
     bearbeiteId = e.id;
-    for(const f of ["art","fach","text","datum"]) $(f).value = e[f];
+    for(const f of ["art","fach","text","datum","seite","aufgabe"]) $(f).value = e[f] ?? "";
+    const bekannt = [...$("material").options].some(o => o.value === (e.material ?? ""));
+    $("material").value = bekannt ? e.material ?? "" : "anderes";
+    $("anderes").value = bekannt ? "" : e.material;
+    materialStand(); zeigeDatum(); $("kalender").hidden = true;
     $("speichern").textContent = "Änderung speichern"; $("abbrechen").hidden = false;
     $("formular").scrollIntoView({behavior:"smooth"}); $("text").focus({preventScroll:true});
   };
   const weg = el("button","klein","🗑️"); weg.type="button"; weg.title="Löschen";
-  weg.onclick = () => { if(confirm(`„${e.fach}: ${e.text}“ löschen?`)) loesche(e.id) };
+  weg.onclick = () => { if(confirm(`„${e.fach}: ${[ort(e), e.text].filter(Boolean).join(" – ")}“ löschen?`)) loesche(e.id) };
   li.append(box, text, aendern, weg);
   return li;
 }
@@ -222,6 +294,15 @@ function zeichne(){
   const sortiert = [...eintraege].sort((a,b) =>
     a.datum.localeCompare(b.datum) || a.erledigt - b.erledigt || a.art.localeCompare(b.art) || a.fach.localeCompare(b.fach));
 
+  const worte = $("suche").value.toLowerCase().split(/\s+/).filter(Boolean);
+  if(worte.length){ // die Suche durchsucht immer alle Einträge
+    const treffer = sortiert.filter(e => {
+      const heu = [e.fach, e.text, ort(e), ARTEN[e.art]?.[1], format(alsDatum(e.datum))].join(" ").toLowerCase();
+      return worte.every(w => heu.includes(w));
+    });
+    ziel.append(treffer.length ? block("Suchergebnisse", `${treffer.length}`, treffer, "", true) : el("div","leer","Nichts gefunden."));
+    return;
+  }
   if(ansicht === "alle"){
     if(!sortiert.length) ziel.append(el("div","leer","Noch nichts eingetragen."));
     else ziel.append(block("Alle Einträge", `${sortiert.length}`, sortiert, "", true));
@@ -241,19 +322,53 @@ function zeichne(){
   }
 }
 
+/* ---------- Kalender ---------- */
+let monat; // erster Tag des angezeigten Monats
+function zeigeDatum(){
+  const d = alsDatum($("datum").value);
+  $("datumKnopf").textContent = "📅 " + d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  monat = new Date(d.getFullYear(), d.getMonth(), 1, 12);
+  zeichneKalender();
+}
+function zeichneKalender(){
+  $("monatName").textContent = monat.toLocaleDateString("de-DE",{month:"long",year:"numeric"});
+  const r = $("raster"); r.replaceChildren(...["Mo","Di","Mi","Do","Fr","Sa","So"].map(t => el("span","",t)));
+  for(let i = (monat.getDay()+6)%7; i > 0; i--) r.append(el("span"));
+  const tage = new Date(monat.getFullYear(), monat.getMonth()+1, 0).getDate();
+  for(let n = 1; n <= tage; n++){
+    const d = new Date(monat.getFullYear(), monat.getMonth(), n, 12), wert = iso(d);
+    const b = el("button", ([0,6].includes(d.getDay()) ? "we " : "") + (wert === iso(plus(0)) ? "jetzt" : ""), String(n));
+    b.type = "button"; b.setAttribute("aria-label", format(d)); b.setAttribute("aria-pressed", wert === $("datum").value);
+    b.onclick = () => waehle(wert);
+    r.append(b);
+  }
+}
+function offen(ja){ $("kalender").hidden = !ja; $("datumKnopf").setAttribute("aria-expanded", ja) }
+function waehle(wert){ $("datum").value = wert; zeigeDatum(); offen(false) }
+$("datumKnopf").onclick = () => offen($("kalender").hidden);
+document.querySelectorAll("[data-plus]").forEach(b => b.onclick = () => waehle(iso(plus(+b.dataset.plus))));
+$("zurueckMonat").onclick = () => { monat.setMonth(monat.getMonth()-1); zeichneKalender() };
+$("vorMonat").onclick = () => { monat.setMonth(monat.getMonth()+1); zeichneKalender() };
+
 /* ---------- Formular ---------- */
+const materialStand = () => $("anderesFeld").hidden = $("material").value !== "anderes";
+$("material").onchange = materialStand;
+$("suche").oninput = () => zeichne();
 function formularLeeren(){
-  bearbeiteId = null; $("formular").reset(); $("datum").value = iso(plus(1));
+  bearbeiteId = null; $("formular").reset(); $("datum").value = iso(plus(1)); materialStand(); zeigeDatum(); offen(false);
   $("speichern").textContent = "Eintragen"; $("abbrechen").hidden = true;
 }
 $("formular").onsubmit = ev => {
   ev.preventDefault();
   const fach = $("fach").value.trim(), text = $("text").value.trim();
-  if(!fach || !text) return;
+  const seite = $("seite").value.trim(), aufgabe = $("aufgabe").value.trim();
+  const material = $("material").value === "anderes" ? $("anderes").value.trim() : $("material").value;
+  if(!fach) return;
+  if(!text && !seite && !aufgabe){ alert("Bitte trage eine Seite, Aufgabe oder ein Thema ein."); return }
   const alt = eintraege.find(x => x.id === bearbeiteId);
   speichere({
     id: bearbeiteId ?? (Date.now().toString(36) + Math.random().toString(36).slice(2,8)),
-    art: $("art").value, fach, text, datum: $("datum").value,
+    art: $("art").value, fach, text, material, seite, aufgabe, datum: $("datum").value,
     erledigt: alt?.erledigt ?? false
   });
   formularLeeren();
