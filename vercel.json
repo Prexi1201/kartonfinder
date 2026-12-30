@@ -4,13 +4,4 @@
       "path": "/api/send-reminders",
       "schedule": "*/16 * * * *"
     }
-  ],
-  "functions": {
-    "api/*.js": {
-      "runtime": "nodejs20.x",
-      "environment": {
-        "TZ": "Europe/Berlin"
-      }
-    }
-  }
-}
+  ]
