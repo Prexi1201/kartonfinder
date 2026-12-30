@@ -429,29 +429,27 @@ function formularLeeren(){
   materialStand(); zeigeDatum(); offen(false);
   $("speichern").textContent = "Eintragen"; $("abbrechen").hidden = true;
 }
-$("formular").onsubmit = ev => {
-  ev.preventDefault();
-  const fach = $("fach").value.trim(), text = $("text").value.trim();
-  const seite = $("seite").value.trim(), aufgabe = $("aufgabe").value.trim();
-  const material = $("material").value === "anderes" ? $("anderes").value.trim() : $("material").value;
-  const erinnerungAm = $("erinnerungAm").value;
-  if(!fach) return;
-  if(!text && !seite && !aufgabe){ alert("Bitte trage eine Seite, Aufgabe oder ein Thema ein."); return }
-  const alt = eintraege.find(x => x.id === bearbeiteId);
-  speichere({
-    id: bearbeiteId ?? (Date.now().toString(36) + Math.random().toString(36).slice(2,8)),
-    art: $("art").value, fach, text, material, seite, aufgabe, datum: $("datum").value,
-    erinnerungAm,
-    erledigt: alt?.erledigt ?? false
-  });
-  formularLeeren();
-};
-$("abbrechen").onclick = formularLeeren;
-document.querySelectorAll("[data-ansicht]").forEach(b => b.onclick = () => {
-  ansicht = b.dataset.ansicht;
-  document.querySelectorAll("[data-ansicht]").forEach(x => x.setAttribute("aria-pressed", x === b));
-  zeichne();
-});
+  $("formular").onsubmit = ev => {
+    ev.preventDefault();
+    const fach = $("fach").value.trim(), text = $("text").value.trim();
+    const seite = $("seite").value.trim(), aufgabe = $("aufgabe").value.trim();
+    const material = $("material").value === "anderes" ? $("anderes").value.trim() : $("material").value;
+    const erinnerungAm = $("erinnerungAm").value;
+    if(!fach) return;
+    if(!text && !seite && !aufgabe){ alert("Bitte trage eine Seite, Aufgabe oder ein Thema ein."); return }
+    const alt = eintraege.find(x => x.id === bearbeiteId);
+    const erinnerungGeaendert = (alt?.erinnerungAm ?? "") !== erinnerungAm;
+    speichere({
+      id: bearbeiteId ?? (Date.now().toString(36) + Math.random().toString(36).slice(2,8)),
+      art: $("art").value, fach, text, material, seite, aufgabe, datum: $("datum").value,
+      erinnerungAm,
+      erinnerungGesendet: erinnerungGeaendert ? false : (alt?.erinnerungGesendet ?? false),
+      erinnerungGesendetAm: erinnerungGeaendert ? null : (alt?.erinnerungGesendetAm ?? null),
+      erledigt: alt?.erledigt ?? false
+    });
+    formularLeeren();
+  };
+
 
 /* ---------- Test-Benachrichtigung ---------- */
 $("testBenachrichtigung").onclick = async () => {
