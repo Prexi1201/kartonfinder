@@ -72,6 +72,12 @@ export default async function handler(req, res) {
         if (!e.erinnerungAm || e.erledigt || e.erinnerungGesendet) continue;
 
         // Prüfen, ob erinnerungAm im aktuellen Zeitfenster liegt (z. B. letzte 15 Min. bis jetzt)
+        console.log({
+  erinnerungAm,
+  erinnerungGesendet,
+  nowMinute,
+  cutoffMinute,
+});     
         const due = e.erinnerungAm > cutoffMinute && e.erinnerungAm <= nowMinute;
         if (!due) continue;
 
