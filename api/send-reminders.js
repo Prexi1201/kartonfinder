@@ -34,7 +34,7 @@ function formatLocalMinute(date, timeZone = 'Europe/Berlin') {
   }).formatToParts(date);
 
   const get = (type) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}`;
 }
 
 export default async function handler(req, res) {
